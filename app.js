@@ -95,22 +95,40 @@ $("#cartModal").addEventListener("click", (event) => {
 
 $("#checkoutButton").addEventListener("click", () => {
   if (!cart.size) return;
-  const items = [...cart.entries()].map(([id, qty]) => {
+  const orderItems = [...cart.entries()].map(([id, quantity]) => {
     const product = products.find((item) => item.id === id);
-    return `${product.amount} Gold × ${qty}`;
-  }).join(", ");
-  const order = {
-    id: String(Date.now()).slice(-6),
-    items,
-    date: new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date())
-  };
-  orders.unshift(order);
-  cart.clear();
-  renderCart();
-  renderOrders();
-  closeCart();
-  toast("Тестовый заказ создан");
-  $("#orders").scrollIntoView({ behavior: "smooth", block: "start" });
+    return { amount: product.amount, quantity };
+  });
+  const button = $("#checkoutButton");
+  button.disabled = true;
+  button.textContent = "Создаём...";
+  try {
+    const response = await fetch("https://gold-market-api.ikoryabochkin.workers.dev/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items: orderItems })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "api_error");
+    const order = {
+      id: result.order.id.slice(0, 8).toUpperCase(),
+      items: result.order.items.map((item) => `${item.amount} Gold × ${item.quantity}`).join(", "),
+      date: new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date())
+    };
+    orders.unshift(order);
+    cart.clear();
+    renderCart();
+    renderOrders();
+    closeCart();
+    toast("Тестовый заказ сохранён на сервере");
+    $("#orders").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    console.error(error);
+    toast("API пока недоступен. Попробуй позже.");
+  } finally {
+    button.textContent = "Создать тестовый заказ";
+    renderCart();
+  }
 });
 
 const tg = window.Telegram?.WebApp;
