@@ -69,7 +69,8 @@ export default {
       }
       return json({ ok: true });
     }
-\n    if (url.pathname === "/api/health" && request.method === "GET") {
+
+    if (url.pathname === "/api/health" && request.method === "GET") {
       try {
         await env.DB.prepare("SELECT 1").first();
         return json({ ok: true, service: "GOLD MARKET demo", database: "connected", mode: "demo-only" });
