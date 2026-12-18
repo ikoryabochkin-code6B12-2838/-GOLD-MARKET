@@ -30,7 +30,7 @@ async function sendHome(env, chatId, userId, editMessageId) {
   const isAdmin = String(userId) === String(env.TELEGRAM_ADMIN_ID || "");
   const payload = {
     chat_id: chatId,
-    text: "✨ GOLD MARKET\n\nПривет! Здесь можно посмотреть демонстрационный каталог, собрать корзину и создать тестовую заявку.\n\n⚠️ Это демо: оплаты и передачи игровой валюты нет.",
+    text: "✨ GOLD MARKET\n\nПривет! Здесь можно посмотреть каталог Gold, добавить пакет в корзину и отправить заявку. После отправки мы свяжемся с тобой в Telegram.",
     reply_markup: homeKeyboard(isAdmin)
   };
   if (editMessageId) {
@@ -42,7 +42,7 @@ async function sendHome(env, chatId, userId, editMessageId) {
 async function showCatalog(env, chatId, messageId) {
   const keyboard = PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]);
   keyboard.push([{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]);
-  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 ДЕМО-КАТАЛОГ\n\nВыбери пакет, чтобы добавить его в тестовую корзину:", reply_markup: { inline_keyboard: keyboard } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 КАТАЛОГ GOLD\n\nВыбери пакет, чтобы добавить его в корзину:", reply_markup: { inline_keyboard: keyboard } });
 }
 async function getCart(env, userId) {
   const row = await env.DB.prepare("SELECT cart_json FROM bot_carts WHERE telegram_user_id = ?").bind(String(userId)).first();
@@ -63,9 +63,9 @@ async function showCart(env, chatId, userId) {
     { text: "+", callback_data: "qty:" + x.amount + ":1" }
   ]);
   rows.push([{ text: "🗑 Очистить", callback_data: "clearcart" }]);
-  rows.push([{ text: "✅ Создать демо-заявку", callback_data: "checkout" }]);
+  rows.push([{ text: "✅ Отправить заявку", callback_data: "checkout" }]);
   rows.push([{ text: "⬅️ Меню", callback_data: "home" }]);
-  return tg(env, "sendMessage", { chat_id: chatId, text: "🧺 ТВОЯ КОРЗИНА\n\n" + lines + "\n\nИтого: " + total.toLocaleString("ru-RU") + " Gold\n\nЭто демонстрационная сумма, не цена к оплате.", reply_markup: { inline_keyboard: rows } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "🧺 ТВОЯ КОРЗИНА\n\n" + lines + "\n\nИтого: " + total.toLocaleString("ru-RU") + " Gold\n\nКоличество Gold в заявке.", reply_markup: { inline_keyboard: rows } });
 }
 async function createDemoOrder(env, chatId, userId, username) {
   const cart = await getCart(env, userId);
@@ -76,7 +76,7 @@ async function createDemoOrder(env, chatId, userId, username) {
     .bind(id, JSON.stringify(cart), total, String(userId), username || null).run();
   await saveCart(env, userId, []);
   await env.DB.prepare("DELETE FROM bot_sessions WHERE telegram_user_id = ?").bind(String(userId)).run();
-  return tg(env, "sendMessage", { chat_id: chatId, text: "✅ Демо-заявка создана!\n\nНомер: #" + id.slice(0, 8) + "\nКонтакт: " + (username ? "@" + username : "не указан") + "\nСостав: " + cart.map(x => x.amount + " Gold × " + x.quantity).join(", ") + "\nИтого: " + total + " Gold\n\nЗаявка сохранена в базе. Это тестовая запись — оплата и выдача не производятся.", reply_markup: { inline_keyboard: [[{ text: "📦 Мои заявки", callback_data: "myorders" }], [{ text: "⬅️ Главное меню", callback_data: "home" }]] } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "✅ Заявка создана!\n\nНомер: #" + id.slice(0, 8) + "\nКонтакт: " + (username ? "@" + username : "не указан") + "\nСостав: " + cart.map(x => x.amount + " Gold × " + x.quantity).join(", ") + "\nИтого: " + total + " Gold\n\nЗаявка сохранена. Мы свяжемся с тобой в Telegram для уточнения деталей.", reply_markup: { inline_keyboard: [[{ text: "📦 Мои заявки", callback_data: "myorders" }], [{ text: "⬅️ Главное меню", callback_data: "home" }]] } });
 }
 async function showMyOrders(env, chatId, userId) {
   const r = await env.DB.prepare("SELECT id, items_json, total_gold, status, created_at FROM demo_orders WHERE telegram_user_id = ? ORDER BY created_at DESC LIMIT 10").bind(String(userId)).all();
@@ -101,7 +101,7 @@ async function showAdmin(env, chatId, userId) {
     keyboard.push([{ text: "#" + o.id.slice(0, 8) + " · " + itemText + " · " + (o.telegram_username ? "@" + o.telegram_username : "без username"), callback_data: "order:" + o.id }]);
   }
   keyboard.push([{ text: "🔄 Обновить", callback_data: "admin" }, { text: "⬅️ Меню", callback_data: "home" }]);
-  return tg(env, "sendMessage", { chat_id: chatId, text: "🔐 АДМИН-ПАНЕЛЬ\n\nПоследние 10 заявок. Нажми на заявку, чтобы изменить статус.\nВсего: " + (await env.DB.prepare("SELECT COUNT(*) AS n FROM demo_orders").first()).n, reply_markup: { inline_keyboard: keyboard } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "🔐 АДМИН-ПАНЕЛЬ\n\nПоследние 10 заявок. Нажми на заявку, чтобы открыть детали и изменить статус.\nВсего: " + (await env.DB.prepare("SELECT COUNT(*) AS n FROM demo_orders").first()).n, reply_markup: { inline_keyboard: keyboard } });
 }
 async function showOrder(env, chatId, userId, id) {
   if (!env.TELEGRAM_ADMIN_ID || String(userId) !== String(env.TELEGRAM_ADMIN_ID)) return;
@@ -129,7 +129,7 @@ async function handleCallback(env, cb) {
   if (data === "catalog") return showCatalog(env, chatId, cb.message?.message_id);
   if (data === "cart") return showCart(env, chatId, userId);
   if (data === "myorders") return showMyOrders(env, chatId, userId);
-  if (data === "about") return tg(env, "sendMessage", { chat_id: chatId, text: "GOLD MARKET — демонстрационный Telegram-каталог. Заявки сохраняются в Cloudflare D1. Оплата, продажа и передача Gold не выполняются.", reply_markup: { inline_keyboard: [[{ text: "⬅️ Меню", callback_data: "home" }]] } });
+  if (data === "about") return tg(env, "sendMessage", { chat_id: chatId, text: "GOLD MARKET — Telegram-каталог. Здесь можно выбрать пакет Gold и отправить заявку. Заявки обрабатываются вручную через Telegram.", reply_markup: { inline_keyboard: [[{ text: "⬅️ Меню", callback_data: "home" }]] } });
   if (data === "admin") return showAdmin(env, chatId, userId);
   if (data === "noop") return;
   if (data.startsWith("add:")) {
