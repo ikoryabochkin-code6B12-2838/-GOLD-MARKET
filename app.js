@@ -93,7 +93,7 @@ $("#cartModal").addEventListener("click", (event) => {
   if (event.target === $("#cartModal")) closeCart();
 });
 
-$("#checkoutButton").addEventListener("click", () => {
+$("#checkoutButton").addEventListener("click", async () => {
   if (!cart.size) return;
   const orderItems = [...cart.entries()].map(([id, quantity]) => {
     const product = products.find((item) => item.id === id);
