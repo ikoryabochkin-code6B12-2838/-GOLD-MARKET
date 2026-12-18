@@ -27,7 +27,7 @@ async function makeSession(secret) {
   return expires + "." + base64Url(signature);
 }
 async function validSession(request, env) {
-  if (!env.ADMIN_SESSION_SECRET) return false;
+  if (!env.ADMIN_PASSWORD) return false;
   const raw = request.headers.get("Cookie") || "";
   const cookie = raw.split(";").map((x) => x.trim()).find((x) => x.startsWith("gm_admin="));
   if (!cookie) return false;
@@ -35,7 +35,7 @@ async function validSession(request, env) {
   const parts = token.split(".");
   if (parts.length !== 2 || !Number.isSafeInteger(Number(parts[0])) || Number(parts[0]) < Math.floor(Date.now() / 1000)) return false;
   try {
-    return await crypto.subtle.verify("HMAC", await signingKey(env.ADMIN_SESSION_SECRET), fromBase64Url(parts[1]), new TextEncoder().encode(parts[0]));
+    return await crypto.subtle.verify("HMAC", await signingKey(env.ADMIN_PASSWORD), fromBase64Url(parts[1]), new TextEncoder().encode(parts[0]));
   } catch { return false; }
 }
 
@@ -127,11 +127,11 @@ export default {
       return json({ ok: true, mode: "demo-only", order: { id, items, totalGold: total, status: "demo" } }, 201);
     }
     if (path === "/api/admin/login" && request.method === "POST") {
-      if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return json({ error: "admin_secrets_missing" }, 503);
+      if (!env.ADMIN_PASSWORD) return json({ error: "admin_secrets_missing" }, 503);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
       if (typeof body.password !== "string" || body.password.length > 256 || body.password !== env.ADMIN_PASSWORD) return json({ error: "invalid_credentials" }, 401);
-      const token = await makeSession(env.ADMIN_SESSION_SECRET);
+      const token = await makeSession(env.ADMIN_PASSWORD);
       return json({ ok: true }, 200, { "set-cookie": "gm_admin=" + encodeURIComponent(token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200" });
     }
     if (path === "/api/admin/logout" && request.method === "POST") return json({ ok: true }, 200, { "set-cookie": "gm_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0" });
