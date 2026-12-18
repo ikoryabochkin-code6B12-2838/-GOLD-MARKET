@@ -1,0 +1,8 @@
+name = "gold-market-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-18"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gold-market-db"
+database_id = "35601554-2513-4364-9363-0699f8fb1891"
