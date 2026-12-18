@@ -9,6 +9,18 @@ const orders = [];
 const $ = (selector) => document.querySelector(selector);
 const moneyLabel = (amount) => amount.toLocaleString("ru-RU") + " Gold";
 
+const telegramApp = window.Telegram?.WebApp;
+if (telegramApp) {
+  telegramApp.ready();
+  telegramApp.expand();
+  try { telegramApp.setHeaderColor("#0b0c0f"); telegramApp.setBackgroundColor("#0b0c0f"); } catch (_) {}
+  const firstName = telegramApp.initDataUnsafe?.user?.first_name;
+  if (firstName) {
+    const welcome = document.querySelector(".hero-copy p");
+    if (welcome) welcome.textContent = "Привет, " + firstName + "! Рады видеть тебя в GOLD MARKET. Выбирай понравившийся набор и заглядывай в каталог.";
+  }
+}
+
 function renderProducts() {
   $("#productGrid").innerHTML = products.map((product) =>
     '<article class="product-card ' + (product.featured ? "featured" : "") + '">' +
