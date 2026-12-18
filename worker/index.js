@@ -41,6 +41,26 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
 
 
+    if (url.pathname === "/telegram/setup" && request.method === "POST") {
+      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET ||
+          request.headers.get("X-Setup-Key") !== env.TELEGRAM_WEBHOOK_SECRET) {
+        return json({ error: "unauthorized" }, 401);
+      }
+      try {
+        const webhook = await telegramRequest(env, "setWebhook", {
+          url: "https://gold-market-api.ikoryabochkin.workers.dev/telegram/webhook",
+          secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+          allowed_updates: ["message"]
+        });
+        await telegramRequest(env, "setMyCommands", {
+          commands: [{ command: "start", description: "Открыть GOLD MARKET" }]
+        });
+        return json({ ok: true, webhook: webhook.result, bot_commands: true });
+      } catch {
+        return json({ error: "telegram_setup_failed" }, 502);
+      }
+    }
+
     if (url.pathname === "/telegram/webhook" && request.method === "POST") {
       if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET ||
           request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) {
