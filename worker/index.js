@@ -12,6 +12,18 @@ const jsonHeaders = {
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: jsonHeaders });
 
+
+async function telegramRequest(env, method, payload) {
+  const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error("telegram_api_error");
+  return result;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -28,7 +40,36 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
 
-    if (url.pathname === "/api/health" && request.method === "GET") {
+
+    if (url.pathname === "/telegram/webhook" && request.method === "POST") {
+      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET ||
+          request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) {
+        return json({ error: "unauthorized" }, 401);
+      }
+      let update;
+      try { update = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const message = update.message;
+      if (message?.chat?.id) {
+        const chatId = message.chat.id;
+        const text = String(message.text || "").trim();
+        const firstName = String(message.from?.first_name || "друг").slice(0, 40);
+        const reply = text.startsWith("/start")
+          ? `Привет, ${firstName}! Добро пожаловать в GOLD MARKET.\\n\\nЭто демонстрационный каталог: заказы тестовые, оплата и передача Gold не выполняются.`
+          : "Открой каталог кнопкой ниже. Это демонстрационная версия без оплаты и выдачи игровой валюты.";
+        await telegramRequest(env, "sendMessage", {
+          chat_id: chatId,
+          text: reply,
+          reply_markup: {
+            inline_keyboard: [[{
+              text: "Открыть GOLD MARKET",
+              web_app: { url: "https://gold-market-api.ikoryabochkin.workers.dev/" }
+            }]]
+          }
+        });
+      }
+      return json({ ok: true });
+    }
+\n    if (url.pathname === "/api/health" && request.method === "GET") {
       try {
         await env.DB.prepare("SELECT 1").first();
         return json({ ok: true, service: "GOLD MARKET demo", database: "connected", mode: "demo-only" });
