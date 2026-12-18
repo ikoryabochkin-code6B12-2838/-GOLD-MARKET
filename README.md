@@ -1,57 +1,47 @@
 # GOLD MARKET
 
-Telegram Mini App demonstration storefront concept for Standoff 2.
+Telegram-only demo bot for Standoff 2 themed package catalog.
 
-## Current version
+## Current bot
 
-- Responsive dark interface with gold accents
-- Demo catalog with four sample package sizes
-- Cart quantity controls
-- Demo storefront hosted directly on a Cloudflare Worker
-- Test orders sent to the same Worker and stored in D1
-- Telegram Web App SDK initialization when opened inside Telegram
+- Bot: https://t.me/goldshopso2bbot
+- Cloudflare Worker webhook and D1 storage
+- Inline Telegram buttons for catalog, cart, demo requests and order history
+- Admin menu inside Telegram, restricted by `TELEGRAM_ADMIN_ID`
+- No Telegram Mini App, no web checkout, no payment processing, no game-account access or Gold transfer
 
-## Live demo
+## Commands
 
-- Storefront: https://gold-market-api.ikoryabochkin.workers.dev
-- API health endpoint: https://gold-market-api.ikoryabochkin.workers.dev/api/health
+- `/start` — main menu
+- `/catalog` — demo catalog
+- `/cart` — cart
+- `/orders` — user's demo requests
+- `/admin` — admin panel (owner only)
+- `/id` — show Telegram numeric ID
 
-## Demo API
+## Cloudflare Worker secrets
 
-The demo API is deployed as a Cloudflare Worker:
+Keep these secrets configured on the Worker:
 
-- Health check: `https://gold-market-api.ikoryabochkin.workers.dev/api/health`
-- Create test order: `POST https://gold-market-api.ikoryabochkin.workers.dev/api/orders`
+- `BOT_TOKEN` — Telegram bot token
+- `TELEGRAM_WEBHOOK_SECRET` — webhook verification secret
+- `TELEGRAM_ADMIN_ID` — owner's numeric Telegram ID (get it by sending `/id` to the bot)
 
-The D1 database is `gold-market-db`, bound to the Worker as `DB`. The table `demo_orders` stores only a generated test-order ID, package quantities, total illustrative Gold amount, test status, and timestamp.
+D1 binding:
 
-To create a test order, send JSON such as:
+- Binding: `DB`
+- Database: `gold-market-db`
 
-```json
-{
-  "items": [
-    { "amount": 500, "quantity": 1 },
-    { "amount": 1000, "quantity": 2 }
-  ]
-}
-```
+The Worker stores demo requests in `demo_orders` and carts in `bot_carts`. Existing website-created demo records remain in the admin list; old records have no Telegram owner ID and therefore do not appear in any user's personal history.
 
-Only the demo package amounts 100, 500, 1000, and 2500 are accepted. This API has no payment, transfer, account-login, or real-currency functionality.
+## Enable the bot webhook
 
-## Important
+After deploying the Worker and confirming the secrets are present, open:
 
-This repository is a **demo project only**. It does not process payments, sell or transfer game currency, collect account credentials, or connect to a game account. Product amounts and order statuses are illustrative.
+`https://gold-market-api.ikoryabochkin.workers.dev/telegram/setup`
 
-Before any real commercial activity, confirm that the proposed activity is permitted by the game's current terms and use an appropriate payment provider with responsible adult oversight.
+Then open the bot and send `/start`.
 
-## Run locally
+## Demo-only limitation
 
-Open `index.html` in a browser. The demo checkout calls the deployed API, so an internet connection is required to save test orders.
-
-## Development
-
-- Frontend: `index.html`, `style.css`, `app.js`
-- Worker source: `worker/index.js`
-- Worker config: `wrangler.toml`
-
-Never commit bot tokens, API keys, payment credentials, or other secrets to this repository.
+This project is a user-interface and database demo. It does not accept money, process payments, sell or transfer game currency, request game credentials, or connect to game accounts. Gold amounts are illustrative only.
