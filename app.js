@@ -54,7 +54,7 @@ function renderOrders() {
   $("#ordersList").innerHTML = orders.length ? orders.map((order) =>
     '<div class="order-row"><div><strong>Заказ #' + order.id +
     '</strong><small>' + order.items + ' · ' + order.date +
-    '</small></div><span class="status-demo">ТЕСТОВЫЙ</span></div>'
+    '</small></div><span class="status-demo">ЗАЯВКА</span></div>'
   ).join("") : '<div class="empty-state">Пока заказов нет. Выбери пакет в каталоге.</div>';
 }
 
@@ -128,13 +128,13 @@ $("#checkoutButton").addEventListener("click", async () => {
     renderCart();
     renderOrders();
     closeCart();
-    toast("Тестовый заказ сохранён");
+    toast("Заявка сохранена");
     $("#orders").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     console.error(error);
-    toast("Не удалось сохранить тестовый заказ");
+    toast("Не удалось сохранить заявку");
   } finally {
-    button.textContent = "Создать тестовый заказ";
+    button.textContent = "Оформить заявку";
     renderCart();
   }
 });
