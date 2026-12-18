@@ -41,10 +41,11 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
 
 
-    if (url.pathname === "/telegram/setup" && request.method === "POST") {
-      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET ||
-          request.headers.get("X-Setup-Key") !== env.TELEGRAM_WEBHOOK_SECRET) {
-        return json({ error: "unauthorized" }, 401);
+    // One-click bootstrap: this endpoint only registers this fixed webhook and /start command.
+    // It never returns or exposes either secret. Remove this route after activation if desired.
+    if (url.pathname === "/telegram/setup" && request.method === "GET") {
+      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) {
+        return json({ error: "missing_bot_secrets" }, 503);
       }
       try {
         const webhook = await telegramRequest(env, "setWebhook", {
