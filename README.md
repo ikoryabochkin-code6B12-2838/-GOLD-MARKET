@@ -7,8 +7,14 @@ Telegram Mini App demonstration storefront concept for Standoff 2.
 - Responsive dark interface with gold accents
 - Demo catalog with four sample package sizes
 - Cart quantity controls
-- Test orders sent to a Cloudflare Worker and stored in D1
+- Demo storefront hosted directly on a Cloudflare Worker
+- Test orders sent to the same Worker and stored in D1
 - Telegram Web App SDK initialization when opened inside Telegram
+
+## Live demo
+
+- Storefront: https://gold-market-api.ikoryabochkin.workers.dev
+- API health endpoint: https://gold-market-api.ikoryabochkin.workers.dev/api/health
 
 ## Demo API
 
