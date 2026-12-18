@@ -76,7 +76,7 @@ async function createDemoOrder(env, chatId, userId, username) {
     .bind(id, JSON.stringify(cart), total, String(userId), username || null).run();
   await saveCart(env, userId, []);
   await env.DB.prepare("DELETE FROM bot_sessions WHERE telegram_user_id = ?").bind(String(userId)).run();
-  return tg(env, "sendMessage", { chat_id: chatId, text: "✅ Демо-заявка создана!\\n\\nНомер: #" + id.slice(0, 8) + "\\nКонтакт: " + (username ? "@" + username : "не указан") + "\\nСостав: " + cart.map(x => x.amount + " Gold × " + x.quantity).join(", ") + "\\nИтого: " + total + " Gold\\n\\nЗаявка сохранена в базе. Это тестовая запись — оплата и выдача не производятся.", reply_markup: { inline_keyboard: [[{ text: "📦 Мои заявки", callback_data: "myorders" }], [{ text: "⬅️ Главное меню", callback_data: "home" }]] } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "✅ Демо-заявка создана!\n\nНомер: #" + id.slice(0, 8) + "\nКонтакт: " + (username ? "@" + username : "не указан") + "\nСостав: " + cart.map(x => x.amount + " Gold × " + x.quantity).join(", ") + "\nИтого: " + total + " Gold\n\nЗаявка сохранена в базе. Это тестовая запись — оплата и выдача не производятся.", reply_markup: { inline_keyboard: [[{ text: "📦 Мои заявки", callback_data: "myorders" }], [{ text: "⬅️ Главное меню", callback_data: "home" }]] } });
 }
 async function showMyOrders(env, chatId, userId) {
   const r = await env.DB.prepare("SELECT id, items_json, total_gold, status, created_at FROM demo_orders WHERE telegram_user_id = ? ORDER BY created_at DESC LIMIT 10").bind(String(userId)).all();
