@@ -33,11 +33,23 @@ async function validSession(request, env) {
   if (!cookie) return false;
   const token = decodeURIComponent(cookie.slice(9));
   const parts = token.split(".");
-  if (parts.length !== 2 || !/^\\d+$/.test(parts[0]) || Number(parts[0]) < Math.floor(Date.now() / 1000)) return false;
+  if (parts.length !== 2 || !Number.isSafeInteger(Number(parts[0])) || Number(parts[0]) < Math.floor(Date.now() / 1000)) return false;
   try {
     return await crypto.subtle.verify("HMAC", await signingKey(env.ADMIN_SESSION_SECRET), fromBase64Url(parts[1]), new TextEncoder().encode(parts[0]));
   } catch { return false; }
 }
+
+async function telegramRequest(env, method, payload) {
+  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error("telegram_api_error");
+  return result;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -46,6 +58,54 @@ export default {
     if (request.method === "GET" && (path === "/admin" || path === "/admin/" || path === "/admin.html")) return new Response(ADMIN_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && path === "/style.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=300" } });
     if (request.method === "GET" && path === "/app.js") return new Response(APP, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=300" } });
+
+
+    // The GOLD MARKET Telegram bot only welcomes users and opens this Mini App.
+    // Order events are deliberately not sent to Telegram.
+    if (path === "/telegram/setup" && request.method === "GET") {
+      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: "missing_bot_secrets" }, 503);
+      try {
+        const webhook = await telegramRequest(env, "setWebhook", {
+          url: "https://gold-market-api.ikoryabochkin.workers.dev/telegram/webhook",
+          secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+          allowed_updates: ["message"]
+        });
+        await telegramRequest(env, "setMyCommands", {
+          commands: [{ command: "start", description: "Открыть GOLD MARKET" }]
+        });
+        return json({ ok: true, webhook: webhook.result, bot_commands: true });
+      } catch {
+        return json({ error: "telegram_setup_failed" }, 502);
+      }
+    }
+    if (path === "/telegram/webhook" && request.method === "POST") {
+      if (!env.BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET ||
+          request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) {
+        return json({ error: "unauthorized" }, 401);
+      }
+      let update;
+      try { update = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const message = update.message;
+      if (message?.chat?.id) {
+        const chatId = message.chat.id;
+        const text = String(message.text || "").trim();
+        const firstName = String(message.from?.first_name || "друг").slice(0, 40);
+        const reply = text.startsWith("/start")
+          ? ["Привет, " + firstName + "! Добро пожаловать в GOLD MARKET.", "", "Здесь тебя ждёт удобный каталог и приятный интерфейс. Это демонстрационная версия: заказы тестовые, оплата и передача Gold не выполняются."].join(String.fromCharCode(10))
+          : "Рады тебя видеть! Нажми кнопку ниже, чтобы открыть GOLD MARKET.";
+        await telegramRequest(env, "sendMessage", {
+          chat_id: chatId,
+          text: reply,
+          reply_markup: {
+            inline_keyboard: [[{
+              text: "Открыть GOLD MARKET",
+              web_app: { url: "https://gold-market-api.ikoryabochkin.workers.dev/" }
+            }]]
+          }
+        });
+      }
+      return json({ ok: true });
+    }
 
     if (path === "/api/health" && request.method === "GET") {
       try { await env.DB.prepare("SELECT 1").first(); return json({ ok: true, service: "GOLD MARKET demo", database: "connected", mode: "demo-only" }); }
