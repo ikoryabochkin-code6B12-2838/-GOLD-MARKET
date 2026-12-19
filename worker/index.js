@@ -220,6 +220,7 @@ async function adminSessionValid(request,env){if(!env.ADMIN_SESSION_SECRET)retur
 async function adminPasswordValid(given,expected){const e=new TextEncoder(),[a,b]=await Promise.all([crypto.subtle.digest("SHA-256",e.encode(String(given))),crypto.subtle.digest("SHA-256",e.encode(String(expected)))]);return same(b64url(new Uint8Array(a)),b64url(new Uint8Array(b)))}
 function adminRedirect(cookie){return new Response(null,{status:303,headers:{Location:"/admin","Cache-Control":"no-store",...(cookie?{"Set-Cookie":cookie}:{})}})}
 async function adminApi(request,env,url){
+ if(request.method==="POST"&&request.headers.get("Origin")!==url.origin)return json({error:"origin_forbidden"},403);
  if(!await adminSessionValid(request,env))return json({error:"unauthorized"},401);
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_order_notes (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL, event_value TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -251,13 +252,14 @@ export default {
       return new Response(ok ? ADMIN_APP_HTML : ADMIN_LOGIN_HTML(url.searchParams.get("error")==="1"),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","content-security-policy":"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}});
     }
     if (url.pathname === "/admin/login" && request.method === "POST") {
+      if (request.headers.get("Origin") !== url.origin) return new Response(null,{status:403});
       if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) return new Response("Admin secrets are not configured.",{status:503});
       let form;try{form=await request.formData()}catch{return adminRedirect()}
       if(!await adminPasswordValid(form.get("password")||"",env.ADMIN_PASSWORD))return new Response(null,{status:303,headers:{Location:"/admin?error=1","Cache-Control":"no-store"}});
       const ts=String(Math.floor(Date.now()/1000)),sig=await hmac("gold-market-admin:"+ts,env.ADMIN_SESSION_SECRET);
       return adminRedirect("gm_admin="+ts+"."+sig+"; Path=/admin; Max-Age=43200; HttpOnly; Secure; SameSite=Strict");
     }
-    if (url.pathname === "/admin/logout" && request.method === "POST") return adminRedirect("gm_admin=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
+    if (url.pathname === "/admin/logout" && request.method === "POST") { if (request.headers.get("Origin") !== url.origin) return new Response(null,{status:403}); return adminRedirect("gm_admin=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict"); }
     if (url.pathname.startsWith("/admin/api/")) return adminApi(request,env,url);
     if (url.pathname === "/api/health" && request.method === "GET") {
       try { await env.DB.prepare("SELECT 1").first(); return json({ ok: true, service: "GOLD MARKET Telegram bot", database: "connected", mini_app: false }); }
