@@ -242,7 +242,7 @@ export default {
             await tg(env, "sendMessage", { chat_id: chatId, text: "Введи целое число от 50 до 1 000 000 Gold." });
           } else {
             const price = (amount * 0.6).toFixed(2).replace(/\\.00$/, "");
-            await ui(env, chatId, userId, { text: "Расчётная сумма: " + price + " ₽" });
+            await ui(env, chatId, userId, { text: "Расчётная сумма: " + price + " ₽\\nВопросы по расчёту: @durovn0thing", reply_markup: { inline_keyboard: [[{ text: "Профиль @durovn0thing", url: "https://t.me/durovn0thing" }]] } });
           }
         } else if (session?.action === "checkout_username" && !text.startsWith("/")) {
           const username = text.trim().replace(/^@/, "");
