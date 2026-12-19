@@ -53,7 +53,7 @@ async function rememberUi(env, chatId, userId, messageId) {
 async function sendHome(env, chatId, userId) {
   const isAdmin = String(userId) === String(env.TELEGRAM_ADMIN_ID || "");
   return ui(env, chatId, userId, {
-    text: "✨ GOLD MARKET\\nПривет! Здесь можно посмотреть каталог Gold, добавить пакет в корзину и отправить заявку. После отправки мы свяжемся с тобой в Telegram.",
+    text: "✨ GOLD MARKET\nПривет! Здесь можно посмотреть каталог Gold, добавить пакет в корзину и отправить заявку. После отправки мы свяжемся с тобой в Telegram.",
     reply_markup: homeKeyboard(isAdmin)
   });
 }
@@ -63,7 +63,7 @@ async function showCatalog(env, chatId, userId) {
     ...PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]),
     [{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]
   ];
-  return ui(env, chatId, userId, { text: "🛍 КАТАЛОГ GOLD\\n\\nМинимальное количество для расчёта — 50 Gold. Нажми «Своё количество» и введи нужное количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
+  return ui(env, chatId, userId, { text: "🛍 КАТАЛОГ GOLD\nМинимальное количество для расчёта — 50 Gold. Нажми «Своё количество» и введи нужное количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
 }
 async function getCart(env, userId) {
   const row = await env.DB.prepare("SELECT cart_json FROM bot_carts WHERE telegram_user_id = ?").bind(String(userId)).first();
@@ -242,7 +242,7 @@ export default {
             await tg(env, "sendMessage", { chat_id: chatId, text: "Введи целое число от 50 до 1 000 000 Gold." });
           } else {
             const price = (amount * 0.6).toFixed(2).replace(/\\.00$/, "");
-            await ui(env, chatId, userId, { text: "Расчётная сумма: " + price + " ₽\\nВопросы по расчёту: @durovn0thing", reply_markup: { inline_keyboard: [[{ text: "Профиль @durovn0thing", url: "https://t.me/durovn0thing" }]] } });
+            await ui(env, chatId, userId, { text: "Расчётная сумма: " + price + " ₽\nВопросы по расчёту: @durovn0thing", reply_markup: { inline_keyboard: [[{ text: "Профиль @durovn0thing", url: "https://t.me/durovn0thing" }]] } });
           }
         } else if (session?.action === "checkout_username" && !text.startsWith("/")) {
           const username = text.trim().replace(/^@/, "");
