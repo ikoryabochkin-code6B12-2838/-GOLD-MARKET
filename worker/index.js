@@ -59,11 +59,11 @@ async function sendHome(env, chatId, userId) {
 }
 async function showCatalog(env, chatId, userId) {
   const keyboard = [
-    [{ text: "🧮 Своё количество", callback_data: "calc" }],
+    [{ text: "🧮 Указать количество", callback_data: "calc" }],
     ...PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]),
     [{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]
   ];
-  return ui(env, chatId, userId, { text: "🛍 КАТАЛОГ GOLD\nМинимальное количество для расчёта — 50 Gold. Нажми «Своё количество» и введи нужное количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
+  return ui(env, chatId, userId, { text: "🛍 КАТАЛОГ GOLD\nУкажи, сколько Gold тебе требуется (от 50 до 1 000 000). После ввода бот автоматически создаст заявку и добавит твой Telegram username.", reply_markup: { inline_keyboard: keyboard } });
 }
 async function getCart(env, userId) {
   const row = await env.DB.prepare("SELECT cart_json FROM bot_carts WHERE telegram_user_id = ?").bind(String(userId)).first();
@@ -153,7 +153,7 @@ async function handleCallback(env, cb) {
   if (data === "about") return ui(env, chatId, userId, { text: "GOLD MARKET — Telegram-каталог. Здесь можно выбрать пакет Gold и отправить заявку. Заявки обрабатываются вручную через Telegram.", reply_markup: { inline_keyboard: [[{ text: "⬅️ Меню", callback_data: "home" }]] } });
   if (data === "calc") {
     await env.DB.prepare("INSERT INTO bot_sessions (telegram_user_id, action) VALUES (?, 'calculate_gold') ON CONFLICT(telegram_user_id) DO UPDATE SET action='calculate_gold', updated_at=CURRENT_TIMESTAMP").bind(String(userId)).run();
-    return tg(env, "sendMessage", { chat_id: chatId, text: "Введи количество Gold (минимум 50). Например: 175", reply_markup: { force_reply: true, input_field_placeholder: "Количество Gold" } });
+    return tg(env, "sendMessage", { chat_id: chatId, text: "Сколько Gold тебе требуется? Введи целое число от 50 до 1 000 000. После этого бот автоматически добавит твой Telegram username к заявке.", reply_markup: { force_reply: true, input_field_placeholder: "Количество Gold" } });
   }
   if (data === "admin") return showAdmin(env, chatId, userId);
   if (data === "noop") return;
@@ -289,8 +289,12 @@ export default {
           if (!Number.isSafeInteger(amount) || amount < 50 || amount > 1000000) {
             await tg(env, "sendMessage", { chat_id: chatId, text: "Введи целое число от 50 до 1 000 000 Gold." });
           } else {
-            const price = (amount * 0.6).toFixed(2).replace(/\\.00$/, "");
-            await ui(env, chatId, userId, { text: "Расчётная сумма: " + price + " ₽\nВопросы по расчёту: @durovn0thing", reply_markup: { inline_keyboard: [[{ text: "Профиль @durovn0thing", url: "https://t.me/durovn0thing" }]] } });
+            const username = m.from?.username ? String(m.from.username).replace(/^@/, "") : "";
+            const id = crypto.randomUUID();
+            const items = [{ amount, quantity: 1 }];
+            await env.DB.prepare("INSERT INTO demo_orders (id, items_json, total_gold, status, telegram_user_id, telegram_username) VALUES (?, ?, ?, 'demo', ?, ?)")
+              .bind(id, JSON.stringify(items), amount, String(userId), username || null).run();
+            await tg(env, "sendMessage", { chat_id: chatId, text: "✅ Заявка создана!\\nНомер: #" + id.slice(0, 8) + "\\nКоличество: " + amount.toLocaleString("ru-RU") + " Gold\\nTelegram: " + (username ? "@" + username : "username не указан") + "\\nТвой Telegram ID сохранён. Мы сможем связаться с тобой по username, если он указан.", reply_markup: { inline_keyboard: [[{ text: "📦 Мои заявки", callback_data: "myorders" }], [{ text: "⬅️ Главное меню", callback_data: "home" }]] } });
           }
         } else if (session?.action === "checkout_username" && !text.startsWith("/")) {
           const username = text.trim().replace(/^@/, "");
