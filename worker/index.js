@@ -307,7 +307,7 @@ export default {
           }
         } else if (session?.action === "steam_amount" && !text.startsWith("/")) {
           const amount = Number(text.replace(",", "."));
-          if (!/^\\d{1,6}(?:[.,]\\d{1,2})?$/.test(text.trim()) || !Number.isFinite(amount) || amount <= 0 || amount > 10000) await tg(env, "sendMessage", { chat_id: chatId, text: "Введи сумму числом от 0,01 до 10 000." });
+          if (!/^\d{1,6}(?:[.,]\d{1,2})?$/.test(text.trim()) || !Number.isFinite(amount) || amount <= 0 || amount > 10000) await tg(env, "sendMessage", { chat_id: chatId, text: "Введи сумму числом от 0,01 до 10 000." });
           else {
             await env.DB.prepare("UPDATE steam_drafts SET amount = ?, stage = 'profile', updated_at = CURRENT_TIMESTAMP WHERE telegram_user_id = ?").bind(amount, String(userId)).run();
             await env.DB.prepare("UPDATE bot_sessions SET action = 'steam_profile', updated_at = CURRENT_TIMESTAMP WHERE telegram_user_id = ?").bind(String(userId)).run();
@@ -315,7 +315,7 @@ export default {
           }
         } else if (session?.action === "steam_profile" && !text.startsWith("/")) {
           const profileUrl = text.trim();
-          if (!/^https?:\\/\\/(?:www\\.)?steamcommunity\\.com\\/(?:id|profiles)\\/[A-Za-z0-9_-]+\\/?$/i.test(profileUrl)) await tg(env, "sendMessage", { chat_id: chatId, text: "Нужна публичная ссылка вида https://steamcommunity.com/id/имя или https://steamcommunity.com/profiles/ID." });
+          if (!/^https?:\/\/(?:www\.)?steamcommunity\.com\/(?:id|profiles)\/[A-Za-z0-9_-]+\/?$/i.test(profileUrl)) await tg(env, "sendMessage", { chat_id: chatId, text: "Нужна публичная ссылка вида https://steamcommunity.com/id/имя или https://steamcommunity.com/profiles/ID." });
           else {
             const draft = await env.DB.prepare("SELECT region, amount FROM steam_drafts WHERE telegram_user_id = ?").bind(String(userId)).first();
             if (!draft || !draft.region || !draft.amount) {
