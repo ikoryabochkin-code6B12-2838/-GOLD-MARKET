@@ -224,7 +224,7 @@ export default {
             await tg(env, "sendMessage", { chat_id: chatId, text: "Введи целое число от 50 до 1 000 000 Gold." });
           } else {
             const price = (amount * 0.6).toFixed(2).replace(/\\.00$/, "");
-            await tg(env, "sendMessage", { chat_id: chatId, text: "🧮 Предварительный расчёт\\n\\nКоличество: " + amount.toLocaleString("ru-RU") + " Gold\\nБазовый тариф: 0,60 ₽ за Gold\\nРасчётная сумма: " + price + " ₽\\n\\nЭто только информационный расчёт, не подтверждение заказа, оплаты или передачи игровой валюты.", reply_markup: { inline_keyboard: [[{ text: "🛍 В каталог", callback_data: "catalog" }], [{ text: "⬅️ Меню", callback_data: "home" }]] } });
+            await tg(env, "sendMessage", { chat_id: chatId, text: "Расчётная сумма: " + price + " ₽" });
           }
         } else if (session?.action === "checkout_username" && !text.startsWith("/")) {
           const username = text.trim().replace(/^@/, "");
