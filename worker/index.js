@@ -41,11 +41,11 @@ async function sendHome(env, chatId, userId, editMessageId) {
 }
 async function showCatalog(env, chatId, messageId) {
   const keyboard = [
-    [{ text: "🧮 Рассчитать стоимость", callback_data: "calc" }],
+    [{ text: "🧮 Своё количество", callback_data: "calc" }],
     ...PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]),
     [{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]
   ];
-  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 КАТАЛОГ GOLD\\n\\nМинимальное количество для расчёта — 50 Gold. Нажми «Рассчитать стоимость» и введи количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
+  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 КАТАЛОГ GOLD\\n\\nМинимальное количество для расчёта — 50 Gold. Нажми «Своё количество» и введи нужное количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
 }
 async function getCart(env, userId) {
   const row = await env.DB.prepare("SELECT cart_json FROM bot_carts WHERE telegram_user_id = ?").bind(String(userId)).first();
