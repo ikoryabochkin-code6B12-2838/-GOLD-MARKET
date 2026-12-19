@@ -40,9 +40,12 @@ async function sendHome(env, chatId, userId, editMessageId) {
   return tg(env, "sendMessage", payload);
 }
 async function showCatalog(env, chatId, messageId) {
-  const keyboard = PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]);
-  keyboard.push([{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]);
-  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 КАТАЛОГ GOLD\n\nВыбери пакет, чтобы добавить его в корзину:", reply_markup: { inline_keyboard: keyboard } });
+  const keyboard = [
+    [{ text: "🧮 Рассчитать стоимость", callback_data: "calc" }],
+    ...PACKAGES.map(p => [{ text: "➕ " + p.title, callback_data: "add:" + p.amount }]),
+    [{ text: "🧺 Корзина", callback_data: "cart" }, { text: "⬅️ Меню", callback_data: "home" }]
+  ];
+  return tg(env, "sendMessage", { chat_id: chatId, text: "🛍 КАТАЛОГ GOLD\\n\\nМинимальное количество для расчёта — 50 Gold. Нажми «Рассчитать стоимость» и введи количество. Расчёт носит информационный характер.", reply_markup: { inline_keyboard: keyboard } });
 }
 async function getCart(env, userId) {
   const row = await env.DB.prepare("SELECT cart_json FROM bot_carts WHERE telegram_user_id = ?").bind(String(userId)).first();
@@ -130,6 +133,10 @@ async function handleCallback(env, cb) {
   if (data === "cart") return showCart(env, chatId, userId);
   if (data === "myorders") return showMyOrders(env, chatId, userId);
   if (data === "about") return tg(env, "sendMessage", { chat_id: chatId, text: "GOLD MARKET — Telegram-каталог. Здесь можно выбрать пакет Gold и отправить заявку. Заявки обрабатываются вручную через Telegram.", reply_markup: { inline_keyboard: [[{ text: "⬅️ Меню", callback_data: "home" }]] } });
+  if (data === "calc") {
+    await env.DB.prepare("INSERT INTO bot_sessions (telegram_user_id, action) VALUES (?, 'calculate_gold') ON CONFLICT(telegram_user_id) DO UPDATE SET action='calculate_gold', updated_at=CURRENT_TIMESTAMP").bind(String(userId)).run();
+    return tg(env, "sendMessage", { chat_id: chatId, text: "Введи количество Gold (минимум 50). Например: 175", reply_markup: { force_reply: true, input_field_placeholder: "Количество Gold" } });
+  }
   if (data === "admin") return showAdmin(env, chatId, userId);
   if (data === "noop") return;
   if (data.startsWith("add:")) {
@@ -210,7 +217,16 @@ export default {
         const chatId = m.chat.id, userId = m.from?.id;
         const text = String(m.text || "").trim();
         const session = await env.DB.prepare("SELECT action FROM bot_sessions WHERE telegram_user_id = ?").bind(String(userId)).first();
-        if (session?.action === "checkout_username" && !text.startsWith("/")) {
+        if (session?.action === "calculate_gold" && !text.startsWith("/")) {
+          const amount = Number(text.replace(/[  ,_]/g, ""));
+          await env.DB.prepare("DELETE FROM bot_sessions WHERE telegram_user_id = ?").bind(String(userId)).run();
+          if (!Number.isSafeInteger(amount) || amount < 50 || amount > 1000000) {
+            await tg(env, "sendMessage", { chat_id: chatId, text: "Введи целое число от 50 до 1 000 000 Gold." });
+          } else {
+            const price = (amount * 0.6).toFixed(2).replace(/\\.00$/, "");
+            await tg(env, "sendMessage", { chat_id: chatId, text: "🧮 Предварительный расчёт\\n\\nКоличество: " + amount.toLocaleString("ru-RU") + " Gold\\nБазовый тариф: 0,60 ₽ за Gold\\nРасчётная сумма: " + price + " ₽\\n\\nЭто только информационный расчёт, не подтверждение заказа, оплаты или передачи игровой валюты.", reply_markup: { inline_keyboard: [[{ text: "🛍 В каталог", callback_data: "catalog" }], [{ text: "⬅️ Меню", callback_data: "home" }]] } });
+          }
+        } else if (session?.action === "checkout_username" && !text.startsWith("/")) {
           const username = text.trim().replace(/^@/, "");
           if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
             await tg(env, "sendMessage", { chat_id: chatId, text: "Не похоже на Telegram username. Введи @username (5–32 символа, латинские буквы, цифры и подчёркивание)." });
